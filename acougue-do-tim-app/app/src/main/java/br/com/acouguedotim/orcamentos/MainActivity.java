@@ -238,16 +238,23 @@ public class MainActivity extends Activity {
     final class Bridge {
         @JavascriptInterface
         public String version() {
-            return "1.0";
+            return "1.3";
         }
 
         @JavascriptInterface
-        public void shareText(String text, String phone, boolean whatsapp) {
+        public String installedWhatsApps() {
+            StringBuilder sb = new StringBuilder();
+            for (String p : WHATSAPPS) if (installed(p)) sb.append(sb.length() > 0 ? "," : "").append(p);
+            return sb.toString();
+        }
+
+        @JavascriptInterface
+        public void shareText(String text, String phone, String whatsapp) {
             ui.post(() -> doShareText(text, phone, whatsapp));
         }
 
         @JavascriptInterface
-        public void exportQuote(String kind, String html, String fileName, String caption, String phone, boolean whatsapp) {
+        public void exportQuote(String kind, String html, String fileName, String caption, String phone, String whatsapp) {
             ui.post(() -> doExport(kind, html, fileName, caption, phone, whatsapp));
         }
 
@@ -307,20 +314,28 @@ public class MainActivity extends Activity {
 
     // ---------- Compartilhar ----------
 
-    private String whatsappPackage() {
-        for (String p : new String[]{"com.whatsapp.w4b", "com.whatsapp"}) {
-            try {
-                getPackageManager().getPackageInfo(p, 0);
-                return p;
-            } catch (PackageManager.NameNotFoundException ignored) {
-            }
+    private static final String[] WHATSAPPS = {"com.whatsapp", "com.whatsapp.w4b"};
+
+    private boolean installed(String p) {
+        try {
+            getPackageManager().getPackageInfo(p, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
         }
+    }
+
+    /** O WhatsApp escolhido na tela; se ele não estiver instalado, o outro. Vazio = escolher o app na hora. */
+    private String whatsappPackage(String preferred) {
+        if (preferred == null || preferred.isEmpty()) return null;
+        if (installed(preferred)) return preferred;
+        for (String p : WHATSAPPS) if (installed(p)) return p;
         return null;
     }
 
-    private void doShareText(String text, String phone, boolean whatsapp) {
-        String wa = whatsapp ? whatsappPackage() : null;
-        if (whatsapp && wa == null) toast("WhatsApp não encontrado. Escolha outro app.");
+    private void doShareText(String text, String phone, String whatsapp) {
+        String wa = whatsappPackage(whatsapp);
+        if (whatsapp != null && !whatsapp.isEmpty() && wa == null) toast("WhatsApp não encontrado. Escolha outro app.");
         if (wa != null && phone != null && !phone.isEmpty()) {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + phone + "&text=" + Uri.encode(text)));
             i.setPackage(wa);
@@ -353,7 +368,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void shareFile(File f, String mime, String caption, String phone, boolean whatsapp) {
+    private void shareFile(File f, String mime, String caption, String phone, String whatsapp) {
         Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType(mime);
@@ -361,8 +376,8 @@ public class MainActivity extends Activity {
         if (caption != null && !caption.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, caption);
         i.setClipData(ClipData.newRawUri(f.getName(), uri));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        String wa = whatsapp ? whatsappPackage() : null;
-        if (whatsapp && wa == null) toast("WhatsApp não encontrado. Escolha outro app.");
+        String wa = whatsappPackage(whatsapp);
+        if (whatsapp != null && !whatsapp.isEmpty() && wa == null) toast("WhatsApp não encontrado. Escolha outro app.");
         if (wa != null && phone != null && !phone.isEmpty()) i.putExtra("jid", phone + "@s.whatsapp.net");
         startShare(i, wa, "Enviar orçamento");
     }
@@ -380,7 +395,7 @@ public class MainActivity extends Activity {
     // ---------- PDF e imagem do orçamento ----------
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void doExport(String kind, String html, String fileName, String caption, String phone, boolean whatsapp) {
+    private void doExport(String kind, String html, String fileName, String caption, String phone, String whatsapp) {
         if (exporting) return;
         exporting = true;
         final boolean png = "png".equals(kind);
@@ -424,7 +439,7 @@ public class MainActivity extends Activity {
         }, 25_000);
     }
 
-    private void writePdf(WebView w, String fileName, String caption, String phone, boolean whatsapp, Runnable cleanup) {
+    private void writePdf(WebView w, String fileName, String caption, String phone, String whatsapp, Runnable cleanup) {
         File out = new File(shareDir(), fileName);
         PdfExporter.write(w.createPrintDocumentAdapter(fileName), out, new PdfExporter.Result() {
             @Override
@@ -446,7 +461,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void capturePng(WebView w, String fileName, String caption, String phone, boolean whatsapp, Runnable cleanup) {
+    private void capturePng(WebView w, String fileName, String caption, String phone, String whatsapp, Runnable cleanup) {
         w.evaluateJavascript("(function(){var e=document.querySelector('.sheet')||document.body;return Math.ceil(e.getBoundingClientRect().height*window.devicePixelRatio)})()", v -> {
             int h;
             try {

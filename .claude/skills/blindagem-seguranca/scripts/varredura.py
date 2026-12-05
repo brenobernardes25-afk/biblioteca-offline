@@ -16,7 +16,7 @@ PULAR_PASTAS = {'.git', 'node_modules', 'dist', 'build', '.next', '.nuxt', '.out
                 'venv', '.venv', 'env', '__pycache__', 'vendor', 'coverage', '.turbo', '.cache', 'target'}
 EXT_CODIGO = {'.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro', '.html', '.htm',
               '.py', '.php', '.rb', '.go', '.java', '.kt', '.cs', '.sql', '.rules', '.json', '.yml', '.yaml',
-              '.toml', '.env', '.sh', '.ini', '.cfg', '.conf', '.dart', '.swift'}
+              '.toml', '.env', '.sh', '.ini', '.cfg', '.conf', '.dart', '.swift', '.ps1', '.psm1', '.bat'}
 MAX_BYTES = 1_000_000
 MAX_LINHA = 1500  # linhas maiores são quase sempre código minificado
 
